@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
 using UnityEngine;
 
-namespace RPG.Saving
+namespace RF.Saving
 {
     [System.Serializable]
     public class SerializableVector3

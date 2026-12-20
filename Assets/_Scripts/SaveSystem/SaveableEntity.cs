@@ -1,15 +1,15 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using Newtonsoft.Json.Linq;
 using System.Collections.Generic;
 
 namespace RF.Saving
 {
-    [ExecuteInEditMode]
+    [ExecuteAlways]
     public class SaveableEntity : MonoBehaviour
     {
-        [SerializeField] private string uniqueIdentifier = "";
+        [SerializeField] string uniqueIdentifier = "";
+        static Dictionary<string, SaveableEntity> globalLookup = new Dictionary<string, SaveableEntity>();
 
         public string GetUniqueIdentifier()
         {
@@ -28,8 +28,7 @@ namespace RF.Saving
 
         public void RestoreState(object state)
         {
-            var stateDict = ((JObject)state).ToObject<Dictionary<string, object>>();
-
+            Dictionary<string, object> stateDict = (Dictionary<string, object>)state;
             foreach (ISaveable saveable in GetComponents<ISaveable>())
             {
                 string typeString = saveable.GetType().ToString();
@@ -48,14 +47,37 @@ namespace RF.Saving
             if (PrefabStageUtility.GetPrefabStage(gameObject) != null) return;
 
             SerializedObject serializedObject = new SerializedObject(this);
-            SerializedProperty serializedProperty = serializedObject.FindProperty("uniqueIdentifier");
+            SerializedProperty property = serializedObject.FindProperty("uniqueIdentifier");
 
-            if (string.IsNullOrEmpty(serializedProperty.stringValue))
+            if (string.IsNullOrEmpty(property.stringValue) || !IsUnique(property.stringValue))
             {
-                serializedProperty.stringValue = System.Guid.NewGuid().ToString();
+                property.stringValue = System.Guid.NewGuid().ToString();
                 serializedObject.ApplyModifiedProperties();
             }
+
+            globalLookup[property.stringValue] = this;
         }
 #endif
+
+        private bool IsUnique(string candidate)
+        {
+            if (!globalLookup.ContainsKey(candidate)) return true;
+
+            if (globalLookup[candidate] == this) return true;
+
+            if (globalLookup[candidate] == null)
+            {
+                globalLookup.Remove(candidate);
+                return true;
+            }
+
+            if (globalLookup[candidate].GetUniqueIdentifier() != candidate)
+            {
+                globalLookup.Remove(candidate);
+                return true;
+            }
+
+            return false;
+        }
     }
 }
